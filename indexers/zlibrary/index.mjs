@@ -6,14 +6,14 @@
  * sanitising it is not trusted to apply itself.
  *
  * Talks to the JSON API the site's own apps use (`/eapi`) rather than scraping pages: the pages sit
- * behind a browser check and the API does not. Searching needs no account; a download does, and is
- * counted against that account's daily allowance. The account is either an e-mail and password,
+ * behind a browser check and the API does not. Searching and downloading both need an account, and
+ * each download is counted against its daily allowance. The account is either an e-mail and password,
  * logged in once and the session kept in memory, or the session cookies themselves.
  *
  * The site moves between domains. The main domains answer scripts with a cookie wall, which this
  * does not try to get past: it uses the mirrors that serve the API openly, fails over between them,
- * and learns new ones from the site's own domain list. See `candidateOrigins`. A listed domain is
- * only ever searched anonymously: the account goes nowhere the operator did not configure.
+ * and learns new ones from the site's own domain list. See `candidateOrigins`. The account goes
+ * nowhere the operator did not configure, so a listed domain is only asked for the domain list.
  */
 
 const SEARCH_PATH = '/eapi/book/search';
@@ -121,7 +121,7 @@ const logins = new Map();
 
 export default {
   apiVersion: 1,
-  version: '0.2.1',
+  version: '0.2.2',
   update: {
     manifestUrl: 'https://raw.githubusercontent.com/secunit404/bookorbit-zlibrary/main/updates/zlibrary.json',
     ed25519PublicKey: 'AskEHsppFpbIDVNRj0iwp6F2VBFY5ajmNWKB1R5Jbvo',
@@ -184,7 +184,8 @@ export default {
     for (const pass of passes) {
       if (releases.length >= query.limit || signal?.aborted) break;
       try {
-        const payload = await apiCall(config, host, SEARCH_PATH, { method: 'POST', body: searchBody(pass.text, query, formats) }, signal, started);
+        // The site answers an anonymous search with "Access denied" since 2026-11.
+        const payload = await accountCall(config, host, SEARCH_PATH, signal, { method: 'POST', body: searchBody(pass.text, query, formats) }, started);
         for (const book of payload.books ?? []) {
           const release = toRelease(book, formats);
           if (!release || seen.has(release.guid)) continue;
@@ -434,15 +435,15 @@ function bookOf(release) {
 }
 
 /**
- * An authenticated GET. With a password, a session the site rejects is replaced by one fresh login
+ * An authenticated call. With a password, a session the site rejects is replaced by one fresh login
  * and the call retried once; a second rejection is the password's, not the session's.
  */
-async function accountCall(config, host, path, signal) {
+async function accountCall(config, host, path, signal, request = { method: 'GET' }, started) {
   const email = emailOf(config);
   if (!email) {
     const session = cookieSession(config, host);
     try {
-      return await apiCall(config, host, path, { method: 'GET', session }, signal);
+      return await apiCall(config, host, path, { ...request, session }, signal, started);
     } catch (error) {
       if (error?.failure === 'unauthorized') throw host.fail('unauthorized', `${error.message}. Check remix_userid and remix_userkey.`);
       throw error;
@@ -453,11 +454,11 @@ async function accountCall(config, host, path, signal) {
   const fresh = cached?.email === email && cached.password === config.credential && cached.session;
   const session = fresh ? cached.session : await login(config, host, email, signal);
   try {
-    return await apiCall(config, host, path, { method: 'GET', session }, signal);
+    return await apiCall(config, host, path, { ...request, session }, signal, started);
   } catch (error) {
     if (error?.failure !== 'unauthorized' || !fresh) throw error;
     host.logger.warn(`[zlibrary.login] [retry] indexerId=${config.id} - the site rejected the saved session, logging in again`);
-    return apiCall(config, host, path, { method: 'GET', session: await login(config, host, email, signal) }, signal);
+    return apiCall(config, host, path, { ...request, session: await login(config, host, email, signal) }, signal, started);
   }
 }
 

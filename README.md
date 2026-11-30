@@ -8,8 +8,8 @@ its release and BookOrbit downloads the file directly, without a torrent client.
 
 ## Requirements
 
-- A Z-Library account. Searching needs none, but every download is counted against the account's
-  daily allowance.
+- A Z-Library account. Searching and downloading both need one, and every download is counted
+  against the account's daily allowance.
 - An HTTP download client in BookOrbit, as for any direct-download source.
 
 ## Installing
@@ -47,8 +47,8 @@ scripts behind a cookie wall, and the plugin does not try to get past it. Instea
 - It tries the base URL, then the fallback mirrors, and skips any that cannot be reached, redirect,
   or answer with a page instead of JSON. The mirror that answered is tried first next time.
 - Every six hours BookOrbit's keepalive asks a working mirror for the site's own domain list
-  (`/eapi/info/domains`) and adds those domains after the configured ones, for searching only. The
-  login, the session and downloads only ever go to the base URL and the fallback mirrors you set.
+  (`/eapi/info/domains`) and keeps those domains for nothing but the next domain list. Searches,
+  the login, the session and downloads only ever go to the base URL and the fallback mirrors you set.
 
 The domain list can only be fetched from a mirror that still works. If every mirror you have
 configured dies at once, the search fails and names each mirror it tried; add a current one under
@@ -56,7 +56,8 @@ configured dies at once, the search fails and names each mirror it tried; add a 
 
 ## Keeping the account safe
 
-- **Search never sends the session.** Only the test and a grab use the account.
+- **The session only goes to mirrors you configured.** Search, the test and a grab all use the
+  account, because the site refuses anonymous searches since November 2026.
 - **One login is reused** for as long as the site accepts it. A rejected session is replaced by one
   fresh login, never a loop, and a refused password is left alone for 15 minutes so a typo cannot
   hammer the login.
@@ -69,7 +70,7 @@ configured dies at once, the search fails and names each mirror it tried; add a 
 A plugin runs inside the BookOrbit process with that process's access: your database, library
 files and encryption key. `indexers/zlibrary/index.mjs` is one dependency-free file so it can be
 read before installing. It talks only to the configured mirrors, the domains Z-Library itself lists
-(anonymous searches only), and the HTTPS download link the API returns, and only through
+(for the domain list only), and the HTTPS download link the API returns, and only through
 BookOrbit's host fetch, which also checks that link against the private-address policy.
 
 Which sources you point BookOrbit at, and whether you are entitled to what they hold, is your

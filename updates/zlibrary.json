@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "type": "zlibrary",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "sourceUrl": "https://raw.githubusercontent.com/secunit404/bookorbit-zlibrary/main/indexers/zlibrary/index.mjs",
-  "sha256": "7eb77fc346f732c817445a6c564c0a19f34368b130fd1bbeb3d740548c622477",
-  "signature": "1kS4cQS99h3SLiFYhPYMgWgGGyNLRXoNQV3kkec0R+VVy0p1NIsWalnVjNkQY90tJ+MR6F+Dk30qbsfBNZErAQ=="
+  "sha256": "e0d8ca732150cac98f39d48439ea7974177842d10bdf39b6c85a2f117e5259bf",
+  "signature": "P4uswYY/rWAy5NBJLR/gCtS7ds2jQlTuMhdnUZpMViRC4tUY56PtDzYJqboLTv+2L1VTyN5/TVJ15XT8kYFZBg=="
 }
