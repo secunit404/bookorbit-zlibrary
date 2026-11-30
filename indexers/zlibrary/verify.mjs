@@ -1,5 +1,5 @@
 /**
- * Exercises the plugin against a stubbed host. The search fixtures are live anonymous searches
+ * Exercises the plugin against a stubbed host. The search fixtures are live searches
  * saved on 2026-10-19, with the signed reader links, cover URLs and page links left out. The
  * profile and file answers are written by hand, because a saved one would carry an account's
  * identifiers; `try-account.mjs` checks those against a real account.
@@ -99,7 +99,7 @@ const searchAnswer = (books) => json({ success: 1, books, exactBooksCount: books
 
 console.log('declaration');
 ok('targets the contract this build speaks', plugin.apiVersion === 1);
-ok('plugin version', plugin.version === '0.2.1');
+ok('plugin version', plugin.version === '0.2.2');
 ok('signed update channel', plugin.update?.manifestUrl.endsWith('/updates/zlibrary.json') && plugin.update.ed25519PublicKey.length === 43);
 ok(
   'signed update manifest matches this source',
@@ -127,7 +127,7 @@ console.log('search requests');
   ok('filters formats at the site', body.getAll('extensions[]').join() === 'epub,mobi,azw,azw3,fb2,djvu');
   ok('asks for the request limit', body.get('limit') === '30');
   ok('sends no language filter when none was asked for', body.getAll('languages[]').length === 0);
-  ok('sends no session to a search', init.headers.Cookie === undefined);
+  ok('sends the session with a search', init.headers.Cookie === 'remix_userid=12345678; remix_userkey=0123456789abcdef0123456789abcdef');
   ok('never follows a redirect', init.redirect === 'manual');
 }
 {
@@ -287,14 +287,9 @@ console.log('domain discovery');
   });
   const config = cfg({ settings: { mirrors: 'dead.example' } });
   await plugin.keepalive(config, host);
-  const found = await plugin.search(query(), config, host);
+  const searched = await plugin.search(query(), config, host).catch((error) => error);
   ok('keepalive reads the site domain list', host.calls[0] === 'https://z-lib.gd/eapi/info/domains');
-  ok('a listed domain is tried after the configured ones', found.length === 1 && host.calls.slice(1).join() === 'https://z-lib.gd/eapi/book/search,https://dead.example/eapi/book/search,https://new-mirror.example/eapi/book/search', host.calls);
-  ok('skips redirectors and domains without content', !host.calls.some((url) => /redirector|empty/.test(url)));
-
-  const before = host.reqs.length;
-  const other = await plugin.search(query(), cfg({ settings: { mirrors: 'dead.example' } }), host).catch((error) => error);
-  ok('keeps one indexer\'s listed domains away from another', other?.failure === 'unreachable' && !host.calls.slice(before).some((url) => url.includes('new-mirror')));
+  ok('never sends a search, which carries the session, to a listed domain', searched?.failure === 'unreachable' && host.calls.slice(1).join() === 'https://z-lib.gd/eapi/book/search,https://dead.example/eapi/book/search', host.calls);
 
   host.reqs.length = 0;
   const tested = await plugin.test({ ...config, credential: '12345678:0123456789abcdef' }, host);
@@ -390,6 +385,16 @@ const profileAnswer = () => json({ success: 1, user: { downloads_today: 1, downl
   const host = makeHost((url) => (url.endsWith('/eapi/user/login') ? json({ success: 1, user: {} }) : profileAnswer()));
   const result = await plugin.test(passwordCfg(), host);
   ok('fails clearly when a login returns no session', !result.success && /no session/.test(result.error));
+}
+{
+  const host = makeHost((url) => (url.endsWith('/eapi/user/login') ? loginAnswer() : searchAnswer([BOOK])));
+  const found = await plugin.search(query(), passwordCfg(), host);
+  ok('a search logs in with the password too', found.length === 1 && host.calls[0].endsWith('/eapi/user/login') && host.reqs[1].init.headers.Cookie === 'remix_userid=777; remix_userkey=feedface0123', host.calls);
+}
+{
+  const host = makeHost(() => json({ success: 1 }));
+  const threw = await plugin.search(query(), cfg({ credential: null }), host).catch((error) => error);
+  ok('refuses to search without an account', threw?.failure === 'unauthorized' && host.reqs.length === 0);
 }
 {
   const host = makeHost((url) =>
